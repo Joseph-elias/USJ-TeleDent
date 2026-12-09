@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import test from "node:test";
 import ts from "typescript";
 import * as passwords from "../src/lib/dentist/password.mjs";
+import * as accountStore from "../src/lib/dentist/accounts.mjs";
 
 const workspace = process.cwd();
 const require = createRequire(import.meta.url);
@@ -21,6 +22,7 @@ function load(relativePath, filesystem = fs) {
     if (id === "server-only") return {};
     if (id === "node:fs/promises") return filesystem;
     if (id === "./password.mjs") return passwords;
+    if (id === "./accounts.mjs") return accountStore;
     if (id === "./auth") return load("src/lib/dentist/auth.ts", filesystem);
     if (id === "./filters") return load("src/lib/dentist/filters.ts", filesystem);
     if (id === "./request-details") return load("src/lib/dentist/request-details.ts", filesystem);
@@ -132,7 +134,7 @@ test("dashboard filters and counts are department-scoped and omit private fields
   await isolated(async () => {
     const data = await accounts();
     const auth = load("src/lib/dentist/auth.ts");
-    const { loadDashboard } = load("src/lib/dentist/dashboard.ts");
+    const { loadDashboard, loadRequestAlerts } = load("src/lib/dentist/dashboard.ts");
     await fs.mkdir(".local-data/requests");
     const states = [["nouveau", "normal"], ["en_cours", "high"], ["repondu", "normal"], ["cloture", "high"]];
     for (const [status, priority] of states) {
@@ -168,6 +170,24 @@ test("dashboard filters and counts are department-scoped and omit private fields
     const otherDashboard = await loadDashboard(paro.token);
     assert.equal(otherDashboard.requests.length, 1);
     assert.equal(otherDashboard.requests[0].department, "Parodontologie");
+    const { readDentistRequestRecord } = load("src/lib/dentist/request-details.ts");
+    assert.equal((await readDentistRequestRecord(endo.token, other)).status, "not_found");
+    assert.deepEqual(await loadRequestAlerts(paro.token), [`${other}:Parodontologie`]);
+    assert.equal((await loadRequestAlerts(endo.token)).some(alert => alert.includes(other)), false);
+
+    const adminAccount = {
+      full_name: "Super Admin Test", email: "admin@example.test", password: testPassword,
+      role: "super_admin", department: null,
+    };
+    assert.equal(await accountStore.createAccount(adminAccount), true);
+    assert.equal(await accountStore.createAccount({ ...adminAccount, email: "ADMIN@example.test" }), false);
+    const admin = await auth.authenticateDentist(adminAccount.email, testPassword);
+    assert.equal(admin.role, "super_admin");
+    const adminSession = await auth.createSession(admin.id);
+    assert.equal((await loadDashboard(adminSession.token)).requests.length, 5);
+    assert.equal((await loadDashboard(adminSession.token, "all", "all", "Endodontie")).requests.length, 4);
+    assert.equal((await readDentistRequestRecord(adminSession.token, other)).status, "ok");
+    assert.equal((await loadRequestAlerts(adminSession.token)).length, 2);
   });
 });
 

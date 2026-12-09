@@ -5,15 +5,13 @@ import { mkdir, open, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { departments } from "@/components/patient/patient-data";
 import { verifyPassword } from "./password.mjs";
+import { readAccounts } from "./accounts.mjs";
 
-type DentistAccount = {
+export type Dentist = {
   id: string;
   full_name: string;
-  email: string;
-  password_hash: string;
-  department: string;
-};
-export type Dentist = Omit<DentistAccount, "password_hash" | "email">;
+} & ({ role: "dentist"; department: string } | { role: "super_admin"; department: null });
+type DentistAccount = Awaited<ReturnType<typeof readAccounts>>[number];
 type Session = { token_hash: string; dentist_id: string; created_at: string; expires_at: string };
 
 const root = path.join(process.cwd(), ".local-data");
@@ -23,26 +21,31 @@ const validToken = (token: string) => /^[A-Za-z0-9_-]{43}$/.test(token);
 export const sessionDuration = 8 * 60 * 60;
 export const sessionCookieName = "usj_dentist_session";
 
-async function readAccounts(): Promise<DentistAccount[]> {
-  let raw: string;
-  try { raw = await readFile(path.join(root, "dentists.json"), "utf8"); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
-  const accounts: DentistAccount[] = JSON.parse(raw);
-  if (!Array.isArray(accounts) || accounts.some((account) =>
+async function validatedAccounts() {
+  const accounts = await readAccounts();
+  if (accounts.some((account) => !account ||
     typeof account.id !== "string" || typeof account.full_name !== "string" ||
     typeof account.email !== "string" || typeof account.password_hash !== "string" ||
-    !departments.some((department) => department === account.department))) {
+    (account.role === "super_admin" ? account.department !== null :
+      ((account.role !== undefined && account.role !== "dentist") ||
+        !departments.some(department => department === account.department))))) {
     throw new Error("Invalid local dentist account file");
   }
   return accounts;
 }
 
 function publicDentist(account: DentistAccount): Dentist {
-  return { id: account.id, full_name: account.full_name, department: account.department };
+  const { id, full_name } = account;
+  return account.role === "super_admin" ? { id, full_name, role: "super_admin", department: null } :
+    { id, full_name, role: "dentist", department: account.department };
+}
+
+export function canAccessDepartment(dentist: Dentist, department: string) {
+  return dentist.role === "super_admin" || dentist.department === department;
 }
 
 export async function authenticateDentist(email: string, password: string): Promise<Dentist | null> {
-  const account = (await readAccounts()).find((item) => item.email.toLowerCase() === email.trim().toLowerCase());
+  const account = (await validatedAccounts()).find((item) => item.email.toLowerCase() === email.trim().toLowerCase());
   // Perform the same costly operation for unknown emails; login errors stay generic.
   const dummy = `scrypt$131072$8$1$${"0".repeat(32)}$${"0".repeat(64)}`;
   const verified = await verifyPassword(password, account?.password_hash ?? dummy);
@@ -77,7 +80,7 @@ export async function dentistForSession(token: string | undefined): Promise<Dent
   const expiry = Date.parse(session.expires_at);
   if (!Number.isFinite(expiry) || expiry <= Date.now()) return null;
   // Account removal or department changes take effect on the next request.
-  const account = (await readAccounts()).find((item) => item.id === session.dentist_id);
+  const account = (await validatedAccounts()).find((item) => item.id === session.dentist_id);
   return account ? publicDentist(account) : null;
 }
 

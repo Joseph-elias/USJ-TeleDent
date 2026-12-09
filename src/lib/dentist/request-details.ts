@@ -2,7 +2,7 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { dentistForSession } from "./auth";
+import { canAccessDepartment, dentistForSession } from "./auth";
 import { reasons } from "@/components/patient/patient-data";
 import type { SavedRequest } from "@/lib/requests/types";
 
@@ -19,7 +19,7 @@ export async function readDentistRequestRecord(token: string | undefined, id: st
   let record: SavedRequest;
   try { record = JSON.parse(await readFile(path.join(root, "requests", `${id}.json`), "utf8")); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { status: "not_found" as const }; throw error; }
-  if (record.id !== id || record.department !== dentist.department) return { status: "not_found" as const };
+  if (record.id !== id || !canAccessDepartment(dentist, record.department)) return { status: "not_found" as const };
   return { status: "ok" as const, dentist, record };
 }
 

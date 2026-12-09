@@ -1,4 +1,38 @@
 export const messages: Record<string, { en: string; ar: string }> = {
+  "Super administrateur": { en: "Super admin", ar: "المسؤول العام" },
+  "Comptes dentistes": { en: "Dentist accounts", ar: "حسابات أطباء الأسنان" },
+  "Tous les départements": { en: "All departments", ar: "جميع الأقسام" },
+  "Département": { en: "Department", ar: "القسم" },
+  "Choisir un département": { en: "Choose a department", ar: "اختر قسمًا" },
+  "Nom complet": { en: "Full name", ar: "الاسم الكامل" },
+  "Utilisez au moins 12 caractères.": { en: "Use at least 12 characters.", ar: "استخدم 12 حرفًا على الأقل." },
+  "Créer le compte": { en: "Create account", ar: "إنشاء الحساب" },
+  "Création en cours…": { en: "Creating account…", ar: "جارٍ إنشاء الحساب…" },
+  "Compte créé pour {0}.": { en: "Account created for {0}.", ar: "تم إنشاء حساب لـ {0}." },
+  "Accès réservé au super administrateur.": { en: "Super admin access required.", ar: "يتطلب هذا الإجراء صلاحيات المسؤول العام." },
+  "Vérifiez le nom, l’adresse email, le département et le mot de passe.": {
+    en: "Check the name, email address, department, and password.", ar: "تحقق من الاسم والبريد الإلكتروني والقسم وكلمة المرور."
+  },
+  "Un compte utilise déjà cette adresse email.": { en: "An account already uses this email address.", ar: "يوجد حساب يستخدم هذا البريد الإلكتروني بالفعل." },
+  "La création du compte est temporairement indisponible.": { en: "Account creation is temporarily unavailable.", ar: "إنشاء الحساب غير متاح مؤقتًا." },
+  "Vous avez accès aux dossiers de tous les départements.": {
+    en: "You can access cases from all departments.", ar: "يمكنك الاطّلاع على ملفات جميع الأقسام."
+  },
+  "Bonjour {0}. Consultez les demandes de tous les départements.": {
+    en: "Hello {0}. View requests from all departments.", ar: "مرحبًا {0}. يمكنك الاطّلاع على طلبات جميع الأقسام."
+  },
+  "Résumé des demandes": { en: "Request summary", ar: "ملخّص الطلبات" },
+  "À propos des totaux": { en: "About the totals", ar: "حول الإجماليات" },
+  "Les totaux correspondent au département sélectionné et incluent tous les statuts et toutes les priorités.": {
+    en: "Totals cover the selected department and include every status and priority.", ar: "تشمل إجماليات القسم المحدد جميع الحالات والأولويات."
+  },
+  "Aucune demande pour le moment.": { en: "There are no requests yet.", ar: "لا توجد طلبات حاليًا." },
+  "Les nouvelles demandes apparaîtront ici.": { en: "New requests will appear here.", ar: "ستظهر الطلبات الجديدة هنا." },
+  "La demande a été réorientée vers le service destinataire.": {
+    en: "The request was transferred to the destination department.", ar: "تم تحويل الطلب إلى القسم المعني."
+  },
+  "De nouvelles demandes sont disponibles.": { en: "New patient requests have arrived.", ar: "وصلت طلبات جديدة من المرضى." },
+  "Voir les nouvelles demandes": { en: "View new requests", ar: "عرض الطلبات الجديدة" },
   "Vous pouvez mémoriser votre numéro de dossier USJ sur cet appareil pour votre prochaine demande. Après l’envoi, conservez votre lien privé pour retrouver le suivi.": {
     "en": "You can remember your USJ file number on this device for your next request. After submitting, keep your private tracking link.",
     "ar": "يمكنك تذكّر رقم ملفك في جامعة القديس يوسف على هذا الجهاز لطلبك المقبل. بعد الإرسال، احتفظ برابط المتابعة الخاص بك."

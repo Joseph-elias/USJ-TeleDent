@@ -3,7 +3,7 @@ import { dateLocales } from "@/lib/i18n/shared";
 import Link from "next/link";
 import { Icon, StatusBadge } from "@/components/ui";
 import { DentistShell } from "./shell";
-import { reasons } from "@/components/patient/patient-data";
+import { departments, reasons } from "@/components/patient/patient-data";
 import { priorityFilters, statusFilters, statusLabels } from "@/lib/dentist/filters";
 import type { loadDashboard } from "@/lib/dentist/dashboard";
 
@@ -13,24 +13,25 @@ type DashboardData = NonNullable<Awaited<ReturnType<typeof loadDashboard>>>;
 export async function DentistDashboard({ data, transferred = false }: { data: DashboardData; transferred?: boolean }) {
   const { t, locale } = await getI18n();
   const date = new Intl.DateTimeFormat(dateLocales[locale], { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Beirut" });
-  const { dentist, counts, filters, requests } = data;
+  const { dentist, counts, filters, requests, department } = data;
+  const admin = dentist.role === "super_admin";
   const cards = [
     ["Total des demandes", counts.total], ["Nouvelles demandes", counts.nouveaux],
     ["Demandes en cours", counts.en_cours], ["Demandes traitées", counts.traites],
   ] as const;
   return <DentistShell dentist={dentist}>
-      <p className="eyebrow">{t(dentist.department)}</p>
+      <p className="eyebrow">{t(department ?? "Tous les départements")}</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">{t("Tableau de bord")}</h1>
-      {transferred && <p role="status" className="mt-5 rounded-xl bg-light-blue p-4 text-sm font-semibold leading-6">{t("La demande a été réorientée. Elle est désormais accessible au service destinataire et n’apparaît plus dans votre service.")}</p>}
-      <p className="mt-3 text-sm leading-6 text-slate-600">{t("Bonjour {0}. Retrouvez les demandes adressées à votre service.", [dentist.full_name])}</p>
+      {transferred && <p role="status" className="mt-5 rounded-xl bg-light-blue p-4 text-sm font-semibold leading-6">{t(admin ? "La demande a été réorientée vers le service destinataire." : "La demande a été réorientée. Elle est désormais accessible au service destinataire et n’apparaît plus dans votre service.")}</p>}
+      <p className="mt-3 text-sm leading-6 text-slate-600">{t(admin ? "Bonjour {0}. Consultez les demandes de tous les départements." : "Bonjour {0}. Retrouvez les demandes adressées à votre service.", [dentist.full_name])}</p>
 
-      <section aria-label={t("Résumé des demandes de votre service")} className="mt-8 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section aria-label={t(admin ? "Résumé des demandes" : "Résumé des demandes de votre service")} className="mt-8 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map(([label, count], index) => <div key={label} className={`rounded-2xl border p-4 sm:p-5 ${index === 0 ? "border-navy bg-navy text-white" : "border-slate-200 bg-white"}`}>
           <p className={`text-xs leading-5 sm:text-sm ${index === 0 ? "text-sky-100" : "text-slate-600"}`}>{t(label)}</p>
           <p className="mt-3 text-3xl font-semibold tabular-nums">{count}</p>
         </div>)}
       </section>
-      <details className="mt-2 text-xs leading-6 text-slate-500"><summary className="min-h-11 py-3">{t("À propos des totaux de votre service")}</summary><p>{t("Totaux indépendants des filtres. Les demandes en cours incluent les rendez-vous proposés. Les demandes traitées regroupent les demandes répondues et clôturées.")}</p></details>
+      <details className="mt-2 text-xs leading-6 text-slate-500"><summary className="min-h-11 py-3">{t(admin ? "À propos des totaux" : "À propos des totaux de votre service")}</summary><p>{t(admin ? "Les totaux correspondent au département sélectionné et incluent tous les statuts et toutes les priorités." : "Totaux indépendants des filtres. Les demandes en cours incluent les rendez-vous proposés. Les demandes traitées regroupent les demandes répondues et clôturées.")}</p></details>
 
       <section aria-labelledby="requests-heading" className="surface mt-5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -39,12 +40,18 @@ export async function DentistDashboard({ data, transferred = false }: { data: Da
         </div>
         <nav aria-label={t("Filtrer par statut")} className="mt-5 flex gap-2 overflow-x-auto pb-2">
           {statusFilters.map((item) => <Link key={item.value} prefetch={false}
-            href={`/dentist?status=${item.value}&priority=${filters.priority}`}
+            href={`/dentist?${new URLSearchParams({ status: item.value, priority: filters.priority, ...(admin && department ? { department } : {}) })}`}
             aria-current={filters.status === item.value ? "page" : undefined}
             className={`inline-flex min-h-11 shrink-0 items-center rounded-lg border px-3 py-2 text-xs font-semibold ${filters.status === item.value ? "border-navy bg-navy text-white" : "border-slate-200 text-slate-600 hover:bg-light-blue"}`}>{t(item.label)}</Link>)}
         </nav>
-        <form method="get" action="/dentist" className="my-5 flex items-end gap-3">
+        <form method="get" action="/dentist" className="my-5 flex flex-wrap items-end gap-3">
           <input type="hidden" name="status" value={filters.status} />
+          {admin && <div className="w-full sm:max-w-64"><label htmlFor="department-filter" className="block text-xs font-semibold text-slate-600">{t("Département")}</label>
+            <select id="department-filter" name="department" defaultValue={department ?? ""} className="form-control">
+              <option value="">{t("Tous les départements")}</option>
+              {departments.map(item => <option key={item} value={item}>{t(item)}</option>)}
+            </select>
+          </div>}
           <div className="min-w-0 flex-1 sm:max-w-64"><label htmlFor="priority-filter" className="block text-xs font-semibold text-slate-600">{t("Priorité")}</label>
             <select id="priority-filter" name="priority" defaultValue={filters.priority} className="form-control">
               {priorityFilters.map((item) => <option key={item.value} value={item.value}>{t(item.label)}</option>)}
@@ -54,8 +61,8 @@ export async function DentistDashboard({ data, transferred = false }: { data: Da
         </form>
 
         {!requests.length ? <div role="status" className="rounded-2xl border border-dashed border-slate-300 bg-light-blue/40 p-10 text-center">
-          <p className="font-semibold">{counts.total ? t("Aucune demande ne correspond à ces filtres.") : t("Aucune demande pour votre service pour le moment.")}</p>
-          <p className="mt-3 text-sm leading-6 text-slate-500">{counts.total ? t("Essayez un autre statut ou une autre priorité.") : t("Les nouvelles demandes de votre service apparaîtront ici.")}</p>
+          <p className="font-semibold">{counts.total ? t("Aucune demande ne correspond à ces filtres.") : t(admin ? "Aucune demande pour le moment." : "Aucune demande pour votre service pour le moment.")}</p>
+          <p className="mt-3 text-sm leading-6 text-slate-500">{counts.total ? t("Essayez un autre statut ou une autre priorité.") : t(admin ? "Les nouvelles demandes apparaîtront ici." : "Les nouvelles demandes de votre service apparaîtront ici.")}</p>
           {counts.total > 0 && <Link href="/dentist" className="text-link mt-3">{t("Réinitialiser les filtres")}</Link>}
         </div> : <>
           <ul aria-label={t("Demandes des patients")} className="grid gap-3 md:grid-cols-2 xl:hidden">

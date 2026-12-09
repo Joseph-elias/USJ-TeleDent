@@ -10,7 +10,8 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "dentists:seed": "node --experimental-strip-types scripts/create-dentists.mjs"
+    "dentists:seed": "node --experimental-strip-types scripts/create-dentists.mjs",
+    "dentists:super-admin": "node scripts/create-super-admin.mjs"
   },
   "engines": {
     "node": ">=22.0.0"

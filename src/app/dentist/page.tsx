@@ -12,9 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("Tableau de bord dentiste"), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
-export default async function DentistPage({ searchParams }: { searchParams: Promise<{ status?: string; priority?: string; transferred?: string }> }) {
+export default async function DentistPage({ searchParams }: { searchParams: Promise<{ status?: string; priority?: string; department?: string; transferred?: string }> }) {
   const filters = await searchParams;
-  const data = await loadDashboard(await currentDentistToken(), filters.status, filters.priority);
+  const data = await loadDashboard(await currentDentistToken(), filters.status, filters.priority, filters.department);
   if (!data) redirect("/dentist/login");
   return <DentistDashboard data={data} transferred={filters.transferred === "1"} />;
 }

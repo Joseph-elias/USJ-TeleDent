@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, link, mkdir, open, readFile, rm } from "node:fs/promises";
+import { access, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { departments } from "../src/components/patient/patient-data.ts";
 import { hashPassword } from "../src/lib/dentist/password.mjs";
@@ -27,14 +27,22 @@ async function main() {
   }
   await mkdir(root, { recursive: true, mode: 0o700 });
   const temporary = path.join(root, `.dentists-${randomUUID()}.tmp`);
+  const lockPath = `${destination}.lock`;
+  const lock = await open(lockPath, "wx", 0o600);
   try {
+    try {
+      await access(destination);
+      console.log("Les comptes locaux existent déjà : aucun fichier modifié.");
+      return;
+    } catch (error) { if (error.code !== "ENOENT") throw error; }
     const file = await open(temporary, "wx", 0o600);
     try { await file.writeFile(JSON.stringify(accounts, null, 2), "utf8"); await file.sync(); }
     finally { await file.close(); }
-    // Atomic publication without replacing an existing account file, even if
-    // another seed process wins the race. Patient records are never touched.
-    await link(temporary, destination);
-  } finally { await rm(temporary, { force: true }); }
+    await rename(temporary, destination);
+  } finally {
+    try { await Promise.all([rm(temporary, { force: true }), lock.close()]); }
+    finally { await rm(lockPath, { force: true }); }
+  }
 
   console.log("Six comptes FICTIFS créés. Identifiants partagés : docs/dentist-test-accounts.md (tests locaux uniquement).");
   for (const item of credentials) {

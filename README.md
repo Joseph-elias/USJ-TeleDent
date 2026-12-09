@@ -13,7 +13,7 @@ The application includes:
 - `/dentist/requests/<id>` — protected clinical details, private photos, and manual dentist evaluation.
 - `/patient/track/<private-token>` — private tracking page for a saved local request.
 
-Steps 3–6 provide patient submission/tracking, local dentist login, a department dashboard, and private clinical details/photos. Step 7 adds manual evaluation, patient responses, call/video instructions, appointment proposals, and department transfers. Step 2 Supabase files remain prepared but **not deployed**. Do not connect Supabase or supply database credentials. There is no automatic diagnosis, real call/video service, appointment booking, notification, or deployment. Development stops after Step 7; Step 8 has not started.
+The local app supports patient submissions and tracking, department dashboards, private photos, dentist evaluations, and transfers. Signed-in dentists receive in-app alerts while the portal is open. The super admin can access all departments and create dentist accounts. The Supabase schema is prepared for future integration.
 
 **This is a local development prototype. Use fictional patient data only. Do not deploy filesystem-backed storage as a production system.**
 
@@ -54,6 +54,16 @@ npm ci
 ```
 
 No environment variables, database credentials, or external services are required. The patient flow needs no setup. `npm ci` automatically creates the six shared dentist test accounts on a fresh installation. See [dentist test accounts and passwords](docs/dentist-test-accounts.md). If installation scripts are disabled, run `npm run dentists:seed` manually. Keep the deferred Supabase setup unexecuted.
+
+### Super admin and request alerts
+
+Run `npm run dentists:super-admin` once from the project directory. It creates `superadmin@usj-teledent.test` with a random password and prints the path to the credentials under the Git-ignored `.local-data/` directory. Sign in via `/dentist/login`. Use **Comptes dentistes** to create a department-scoped account, and the dashboard's **Département** filter to switch between departments.
+
+To try alerts, leave a signed-in dentist portal open and submit a fictional patient request in a separate browser session. The receiving department's portal checks for arrivals every 15 seconds. The super admin sees alerts from all departments. Alerts appear inside the portal.
+
+### Hosting a shared demo
+
+Use Render Free for the Next.js server and Supabase Free for shared Postgres, managed sign-in, and private photo storage after integrating those services. Render Free restarts discard local files and can introduce cold starts. Supabase can pause inactive Free projects. Use fictional data on the shared demo. For use with real patient records, have USJ approve the hosting and data handling first. [Render Free documentation](https://render.com/docs/free) · [Supabase pricing](https://supabase.com/pricing)
 
 ## Start development
 
@@ -144,7 +154,7 @@ npm run dentists:seed
 npm run dev -- --hostname 127.0.0.1
 ```
 
-The account command creates **one fictional dentist for each of the six existing departments** in `.local-data/dentists.json`, using the shared [test accounts and passwords](docs/dentist-test-accounts.md) committed for local demonstrations. It also runs automatically after `npm ci`. Passwords in the repository are visible to everyone with repository access; use fictional patient data only. Local accounts store salted password hashes. No account or patient file is overwritten. Running the command again reports that the accounts already exist and leaves them unchanged, including older accounts and passwords. There is no public registration, password-reset page, or account-management API.
+The account command creates **one fictional dentist for each of the six existing departments** in `.local-data/dentists.json`, using the shared [test accounts and passwords](docs/dentist-test-accounts.md) committed for local demonstrations. It also runs automatically after `npm ci`. Passwords in the repository are visible to everyone with repository access. Use fictional patient data only. Local accounts store salted password hashes. Running the seed command again preserves existing accounts and passwords. Accounts created by the super admin are stored separately under `.local-data/dentist-accounts/`.
 
 Open [http://127.0.0.1:3001/dentist/login](http://127.0.0.1:3001/dentist/login) and enter a generated email and password. Visiting `/dentist` without a valid session redirects to login. The dashboard displays the dentist's identity, department, summary cards, and request table. Select a reference to open clinical details and the Step 7 evaluation panel. The original patient information and photos remain read-only. The sidebar provides **Se déconnecter**.
 
@@ -157,7 +167,7 @@ Open [http://127.0.0.1:3001/dentist/login](http://127.0.0.1:3001/dentist/login) 
 5. Log out and reopen `/dentist`: it must redirect to login. Calling `GET /api/dentist/requests` without a session must return 401. The old session is invalid even if its old cookie is replayed.
 6. Open both patient tracking links and verify that Step 4 still works. Existing patient requests/photos are not changed or deleted by login, filtering, seeding, or logout.
 
-Dashboard counts cover the **entire authenticated department**, independent of table filters. **Demandes en cours** counts `en_cours` plus `rendez_vous_propose`; **Demandes traitées** counts `repondu` plus `cloture`. Status filters accept `all`, `nouveau`, `en_cours`, `repondu`, `rendez_vous_propose`, `cloture`; priorities accept `all`, `normal`, `high` (Haute). Unknown filters fall back to Toutes. The filters themselves never modify records.
+Dashboard counts cover the dentist's department or the scope selected by the super admin, independent of status and priority filters. **Demandes en cours** counts `en_cours` plus `rendez_vous_propose`. **Demandes traitées** counts `repondu` plus `cloture`. Unknown status and priority filters fall back to Toutes.
 
 ### Local authentication and privacy
 
@@ -172,11 +182,13 @@ Dashboard counts cover the **entire authenticated department**, independent of t
 | --- | --- |
 | `POST /api/dentist/login` | Same-origin JSON `{ email, password }`; verifies credentials and sets the session cookie. |
 | `POST /api/dentist/logout` | Same-origin POST; revokes the session and redirects to login. |
-| `GET /api/dentist/requests?status=all&priority=all` | Authenticated, department-scoped dashboard rows/counts; 401 without a valid session. |
+| `GET /api/dentist/requests?status=all&priority=all` | Authenticated dashboard scoped to the dentist's department or the super admin's selected scope. |
+| `GET /api/dentist/requests?alerts=1` | Authenticated, department-scoped snapshot for in-app alerts. |
+| `POST /api/dentist/accounts` | Same-origin account creation restricted to the authenticated super admin. |
 
 The entire `.local-data/` directory is ignored by Git and must stay outside `public/`. Only the intentional shared test credentials in `scripts/fixtures/dentist-test-accounts.json` and their documentation are committed; never commit real credentials or local account/session/patient data. To invalidate all demo sessions manually, stop the server, verify `.local-data/sessions` is the intended local directory, and remove **only** its session files. Do not remove requests/photos. If you intentionally regenerate accounts later, preserve any existing account file first; the seed command deliberately provides no silent overwrite option.
 
-**This authentication is for local fictional-data testing only. It is not production-ready.** It does not include internet-facing abuse protection or a production account lifecycle. Supabase and Step 8 remain postponed.
+**Use local authentication with fictional data.** A hosted deployment needs internet-facing abuse protection and a managed account lifecycle.
 
 References: [Node.js crypto](https://nodejs.org/api/crypto.html), [OWASP scrypt guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt), and [Next.js cookies](https://nextjs.org/docs/app/api-reference/functions/cookies).
 
@@ -190,7 +202,7 @@ References: [Node.js crypto](https://nodejs.org/api/crypto.html), [OWASP scrypt 
 
 ### Private access and department checks
 
-`src/lib/dentist/request-details.ts` is a server-only reader of existing `.local-data/requests/<uuid>.json` and `.local-data/photos/` files. It validates UUIDs before constructing file paths, verifies the current dentist session, and compares the request's department with the department in the current dentist account. No browser-provided department grants access.
+`src/lib/dentist/request-details.ts` is a server-only reader of existing `.local-data/requests/<uuid>.json` and `.local-data/photos/` files. It validates UUIDs before constructing file paths and verifies the current session. The server authorizes access using the dentist's assigned department or the super admin role.
 
 The page receives an explicit projection of identity, request, and clinical fields. It never receives tracking hashes, session tokens, password hashes, or Storage/filesystem paths. The gallery's client component receives only request/photo IDs. The shared dentist shell preserves the dashboard's navy sidebar and responsive styling.
 
@@ -269,7 +281,7 @@ If a process is terminated abruptly during a save, a stale `.lock`/`.tmp` may re
 - **Persistence:** refresh the dentist and tracking pages, stop/restart the development server from the same checkout, and verify responses/proposals/department remain saved.
 - **Regression:** verify patient form submission/photo upload, private tracking/photos, dentist login/logout, dashboard filters/counts, clinical details, and photo enlargement.
 
-Use fictional data only. No automatic diagnosis, real booking, phone/video integration, email/SMS notification, Supabase connection, deployment, or Step 8 work is included.
+Use fictional data only. Dentist alerts appear in the open portal. The patient can follow progress on their private tracking page.
 
 ## Step 4: Test submission and private tracking locally
 
@@ -280,7 +292,7 @@ Run `npm run dev -- --hostname 127.0.0.1` and open [http://127.0.0.1:3001/patien
 3. Choose a contact reason, then answer its questions and add a description. Pain, swelling, bleeding, trauma, restoration/prosthesis, follow-up, consultation, and other problems each have relevant questions. Answers start empty; use **Je ne sais pas** for uncertainty. Switching reason preserves separate answers for each reason; the summary shows only the active reason's answers.
 4. Optionally attach up to three fictional JPEG, PNG, or WebP photos (maximum 5 MiB / 5,242,880 bytes each). Check previews and removal; try a fourth image, an oversized file, and an unsupported format. On submission the server also validates the count, size, declared MIME, and file signature. Multipart requests are capped at 16 MiB.
 5. Review the summary. Use **Précédent** to edit information. The server assigns a department from the answers on submission. See the [draft routing rules](docs/patient-routing.md).
-6. Click **Envoyer ma demande**. The button shows a loading state and prevents repeated clicks. On success, **Votre demande a été enregistrée** appears with the unique reference and status **Nouveau**. No notification to a dentist is claimed or sent.
+6. Click **Envoyer ma demande**. The button shows a loading state and prevents repeated clicks. On success, **Votre demande a été enregistrée** appears with the unique reference and status **Nouveau**. Dentists with the receiving department open in their portal see an in-app alert.
 7. Copy the private link using **Copier le lien privé**, then open **Voir ma demande**. If clipboard access is unavailable, the link is selected for manual copying. Keep this link: there is no lookup by name, file number, or public reference, and the raw token is not recoverable from the saved JSON.
 8. Verify the reference, submission date (Beyrouth time), reason, department, and status. Photos are displayed through a protected endpoint. After a dentist saves a Step 7 evaluation, the same link displays its response and any relevant manual proposal/instructions.
 9. Refresh the tracking page, stop the server with Ctrl+C, restart it from the same project directory, and reopen the saved link. The request and photos persist. An invalid token must return a generic not-found response; a token for a different request must not expose its photos.
