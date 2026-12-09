@@ -1,24 +1,42 @@
 import "server-only";
 
 export function isLocalOrigin(request: Request) {
-  const expected = new URL(request.url);
-  const host = request.headers.get("host");
-  if (host) expected.host = host;
-  if (isHttps(request)) expected.protocol = "https:";
+  const expected = new URL(
+    process.env.APP_URL || request.url
+  );
+
+  if (!process.env.APP_URL) {
+    const host = request.headers.get("host");
+    if (host) expected.host = host;
+    if (isHttps(request)) expected.protocol = "https:";
+  }
+
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
-  // Native form POSTs can send a null Origin under our no-referrer policy.
-  // In that case require the browser's same-origin Fetch Metadata instead.
-  if (origin === null || origin === "null") return site === "same-origin";
-  return origin === expected.origin && site !== "cross-site";
+
+  if (site === "cross-site") return false;
+
+  if (origin === null || origin === "null") {
+    return site === "same-origin";
+  }
+
+  return origin === expected.origin;
 }
 
 export function isHttps(request: Request) {
-  return new URL(request.url).protocol === "https:" || request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https";
+  return (
+    new URL(request.url).protocol === "https:" ||
+    request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https"
+  );
 }
 
 export function sessionCookieOptions(request: Request) {
-  return { httpOnly: true, sameSite: "strict" as const, secure: isHttps(request), path: "/" };
+  return {
+    httpOnly: true,
+    sameSite: "strict" as const,
+    secure: isHttps(request),
+    path: "/"
+  };
 }
 
 export async function readDentistJson(request: Request): Promise<Record<string, unknown> | null> {

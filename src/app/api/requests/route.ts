@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isHttps } from "@/lib/dentist/http";
+import { isHttps, isLocalOrigin } from "@/lib/dentist/http";
 import { dossierCookieMaxAge, dossierCookieName, saveRequest } from "@/lib/requests/storage";
 import { RequestValidationError, validateRequest } from "@/lib/requests/validation";
 import { BodyTooLargeError, privateHeaders, privateJson, readRequestForm } from "@/lib/requests/http";
@@ -8,14 +8,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  // Next may build request.url from the bind address (e.g. localhost), while
-  // the browser uses 127.0.0.1. The HTTP Host identifies the actual local origin.
-  const localOrigin = new URL(request.url);
-  const host = request.headers.get("host");
-  if (host) localOrigin.host = host;
-  if ((origin && origin !== localOrigin.origin) || request.headers.get("sec-fetch-site") === "cross-site") {
+  if (!isLocalOrigin(request)) {
     return privateJson({ error: "Origine de la demande non autorisée." }, 403);
+
   }
   let form: FormData;
   try { form = await readRequestForm(request); }
