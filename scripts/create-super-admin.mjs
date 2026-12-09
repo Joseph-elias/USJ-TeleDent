@@ -11,7 +11,9 @@ async function main() {
     console.log(`A local account already exists for ${email}.`);
     return;
   }
-  const password = randomBytes(24).toString("base64url");
+  const password =
+  process.env.SUPER_ADMIN_PASSWORD ||
+  randomBytes(24).toString("base64url");
   const filename = path.join(folder, `super-admin-credentials-${randomBytes(6).toString("hex")}.md`);
   await mkdir(folder, { recursive: true, mode: 0o700 });
   await writeFile(filename, `# Local USJ TeleDent super admin\n\nEmail: ${email}\n\nPassword: ${password}\n`, {
